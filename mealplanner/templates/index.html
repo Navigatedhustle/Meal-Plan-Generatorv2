@@ -1,0 +1,143 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('web.static', filename='style.css') }}">
+</head>
+<body>
+<div class="wrap">
+  <h1>🏠 {{ app_name }}</h1>
+  <p class="muted">25% deficit + 40/30/30 macros. Quick meals, instructions, grocery list, and PDF.</p>
+
+  <div class="grid grid-2">
+    <form class="card" method="post" action="{{ url_for('web.generate') }}">
+      <h2>Inputs</h2>
+      <div class="grid grid-2">
+        <div>
+          <label>TDEE (kcal)</label>
+          <input name="tdee" type="number" step="1" placeholder="e.g., 2400">
+        </div>
+        <div>
+          <label>Days</label>
+          <select name="days">
+            {% for d in range(1,8) %}<option value="{{d}}">{{d}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Meals/day</label>
+          <select name="meals_per_day">
+            {% for m in [2,3,4,5] %}<option value="{{m}}" {% if m==3 %}selected{% endif %}>{{m}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <h3>Or compute from stats</h3>
+      <div class="grid grid-2">
+        <div>
+          <label>Sex</label>
+          <select name="sex">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+        <div>
+          <label>Age</label>
+          <input name="age" type="number" step="1" placeholder="27">
+        </div>
+        <div>
+          <label>Height</label>
+          <div class="flex">
+            <input name="height_ft" type="number" step="1" placeholder="ft" style="max-width:90px;">
+            <input name="height_in" type="number" step="1" placeholder="in" style="max-width:90px;">
+          </div>
+        </div>
+        <div>
+          <label>Weight</label>
+          <input name="weight_lb" type="number" step="0.1" placeholder="lb">
+        </div>
+        <div>
+          <label>Activity</label>
+          <select name="activity">
+            {% for k,v in activities.items() %}<option value="{{k}}">{{k.title()}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <h3>Preferences</h3>
+      <div class="grid grid-2">
+        <label><input type="checkbox" name="vegetarian"> Vegetarian</label>
+        <label><input type="checkbox" name="vegan"> Vegan</label>
+        <label><input type="checkbox" name="dairy_free"> Dairy-free</label>
+        <label><input type="checkbox" name="gluten_free"> Gluten-free</label>
+      </div>
+      <label>Exclusions (comma-separated)</label>
+      <input name="excludes" placeholder="">
+
+      <div class="flex" style="margin-top:16px">
+        <button class="btn" type="submit">Generate Plan</button>
+        <a class="btn secondary" href="{{ url_for('web.index') }}">Reset</a>
+      </div>
+    </form>
+
+    <div class="card">
+      <h2>What you get</h2>
+      <ul>
+        <li>Target calories: ~75% of TDEE ±5%</li>
+        <li>Macros/day: <b>40% protein / 30% carbs / 30% fat</b></li>
+        <li>Simple steps for each meal</li>
+        <li>Auto grocery list</li>
+        <li>PDF export</li>
+      </ul>
+    </div>
+  </div>
+
+  {% if result %}
+  <div class="card" style="margin-top:16px">
+    <h2>Your Plan
+      <a class="btn right" href="{{ url_for('web.pdf', token=result.token) }}">Download PDF</a>
+    </h2>
+    <div class="flex kpi">
+      <div class="pill">TDEE: {{ result.tdee }} kcal</div>
+      <div class="pill">Target: {{ result.target_kcal }} kcal/day</div>
+      <div class="pill">Meals/day: {{ result.meals_per_day }}</div>
+      <div class="pill">Days: {{ result.days }}</div>
+      <div class="pill">Macros/day: {{ result.p_g }}P / {{ result.c_g }}C / {{ result.f_g }}F</div>
+    </div>
+
+    {% for day in result.plan %}
+      <h3>Day {{ loop.index }} <span class="muted">(~{{ result.day_totals[loop.index0] }} kcal)</span></h3>
+      <div>
+        {% for meal in day %}
+          <div class="meal">
+            <b>{{ meal.name }}</b>
+            <div class="muted">{{ meal.meal_type.title() }} • {{ meal.K }} kcal • {{ meal.P }}P / {{ meal.C }}C / {{ meal.F }}F</div>
+            {% if meal.instructions %}
+            <details>
+              <summary class="muted">Steps</summary>
+              <ol>
+                {% for step in meal.instructions %}
+                  <li>{{ step }}</li>
+                {% endfor %}
+              </ol>
+            </details>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <h3>Grocery List</h3>
+    <div class="grid grid-2">
+      {% for item, qty in result.grocery.items() %}
+        <div>• {{ item }} <span class="muted">x{{ qty }}</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <p class="center muted" style="margin-top:20px">© {{ year }} {{ app_name }}.</p>
+</div>
+</body>
+</html>
